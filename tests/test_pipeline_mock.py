@@ -78,11 +78,11 @@ def pool_server(srv):
 
     def notify(jid):
         msg = {"id": None, "method": "mining.notify",
-               "params": {"header": (b"\x01" * 76).hex(), "height": 120000, "job_id": jid, "target": tgt}}
+               "params": {"cert_version": 3, "header": (b"\x01" * 76).hex(), "height": 120000, "job_id": jid, "target": tgt}}
         conn.sendall((json.dumps(msg) + "\n").encode())
 
     notify("0000abcd_1")
-    conn.sendall((json.dumps({"id": auth["id"], "error": None, "result": True}) + "\n").encode())
+    conn.sendall((json.dumps({"id": auth["id"], "error": None, "result": True, "encoding": "gzip"}) + "\n").encode())
     t0 = time.time()
     sent2 = False
     conn.settimeout(0.2)
@@ -115,7 +115,7 @@ port = srv.getsockname()[1]
 threading.Thread(target=pool_server, args=(srv,), daemon=True).start()
 threading.Timer(3.5, M.STOP.set).start()
 try:
-    M.main(["--pool", f"stratum+tcp://127.0.0.1:{port}", "--wallet", "prl1ptestwallet", "--worker", "rig1",
+    M.main(["--pool", f"stratum+tcp://127.0.0.1:{port}", "--wallet", "test123", "--gzip", "--value-range", "2", "--worker", "rig1",
             "--m", "128", "--n", "256", "--k", "2048", "--stats-file", "/tmp/prl-test-stats.json"])
 except SystemExit as e:
     code = e.code
@@ -123,6 +123,6 @@ stats = json.load(open("/tmp/prl-test-stats.json"))
 print("auth params:", received["auth"]["params"])
 print("jobs set on engine:", jobs_seen, "submits at pool:", received["submits"], "stats:", {k: stats[k] for k in ("submitted", "accepted", "rejected", "stale", "invalid")})
 ok = (code == 0 and received["submits"] >= 5 and jobs_seen[:2] == [1, 2] and stats["accepted"] > 0 and stats["rejected"] > 0
-      and stats["invalid"] == 0 and received["auth"]["params"]["wallet"] == "prl1ptestwallet")
+      and stats["invalid"] == 0 and received["auth"]["params"]["wallet"] == "test123" and received["auth"]["params"]["encoding"] == ["gzip", "plain"])
 print("PIPELINE OK" if ok else "PIPELINE FAILED")
 sys.exit(0 if ok else 1)

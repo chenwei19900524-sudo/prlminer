@@ -1,13 +1,15 @@
 # /etc/prlminer.conf — read by run.sh (bash syntax)
 
-# Your Pearl address (prl1...). All shares mine to this address; there is no dev fee.
-WALLET="prl1YOUR_ADDRESS_HERE"
+# 鱼池 (F2Pool): WALLET = 你的鱼池账户名（不是钱包地址）；收益打到你在鱼池后台「收款设置」里绑定的 PRL 地址。
+# 其他矿池 (Suprnova/LuckyPool/Kryptex...): WALLET = 你的 prl1... 地址。
+# 软件本身没有任何抽水。
+WALLET="你的鱼池账户名"
 WORKER="$(hostname)"
 
-# Pool speaking the Pearl Stratum dialect (plain-proof shares). Examples:
-#   stratum+tcp://prl.suprnova.cc:3373          (TLS: stratum+ssl://prl.suprnova.cc:3374)
-#   stratum+tcp://prl-hk.kryptex.network:7048   (Hong Kong; compatibility not yet confirmed, see README)
-POOL="stratum+tcp://prl.suprnova.cc:3373"
+# 矿池地址。默认鱼池 PRL（1% 手续费，1 PRL 起付）。其他可选：
+#   stratum+tcp://prl.suprnova.cc:3373
+#   stratum+tcp://prl-hk.kryptex.network:7048
+POOL="stratum+tcp://pearl.f2pool.com:5500"
 PASSWORD="x"
 
 # Solo instead of pool: install with --with-gateway, run pearl-gateway, then set GATEWAY and empty POOL
@@ -15,7 +17,8 @@ PASSWORD="x"
 GATEWAY=""
 
 DEVICES="all"           # or "0,1"
-EXTRA_ARGS=""           # e.g. "--m 16384 --n 16384 --k 8192"
+# 鱼池推荐：较小的 proof（k=4096、低熵矩阵、矿池支持时自动 gzip）。换别的池可以清空。
+EXTRA_ARGS="--k 4096 --value-range 2 --gzip"
 
 # RTX 3090 tuning (applied with nvidia-smi before mining; empty = leave as is)
 POWER_LIMIT=300         # watts

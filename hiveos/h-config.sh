@@ -24,6 +24,9 @@ for tok in ${CUSTOM_USER_CONFIG:-}; do
   esac
 done
 
+# F2Pool (鱼池): wallet = account name; smaller proofs by default (user args still win, last flag counts)
+[[ "$url" == *f2pool* ]] && extra=" --k 4096 --value-range 2 --gzip$extra"
+
 cat > "$CUSTOM_CONFIG_FILENAME" <<EOF
 WALLET="$wallet"
 WORKER="$worker"

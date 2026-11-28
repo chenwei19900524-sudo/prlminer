@@ -234,10 +234,10 @@ class Submitter(threading.Thread):
                 log(f"share submission failed: {e}")
 
 
-def make_matrices(m, n, k, seed):
+def make_matrices(m, n, k, seed, r=64):
     rng = np.random.default_rng(seed)
-    A = rng.integers(-64, 64, size=(m, k), dtype=np.int8)
-    Bt = rng.integers(-64, 64, size=(n, k), dtype=np.int8)
+    A = rng.integers(-r, r, size=(m, k), dtype=np.int8)
+    Bt = rng.integers(-r, r, size=(n, k), dtype=np.int8)
     return A, Bt
 
 
@@ -257,7 +257,7 @@ class GpuWorker(threading.Thread):
 
     def _run(self):
         a = self.args
-        A, Bt = make_matrices(a.m, a.n, a.k, int.from_bytes(os.urandom(8), "little"))
+        A, Bt = make_matrices(a.m, a.n, a.k, int.from_bytes(os.urandom(8), "little"), a.value_range)
         eng = E.Engine(self.dev, a.m, a.n, a.k, A, Bt)
         eng.set_nonce(int.from_bytes(os.urandom(8), "little"))
         builder = None
@@ -312,10 +312,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="prlminer", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_argument_group("pool mode")
     g.add_argument("--pool", default=os.environ.get("PRL_POOL"), help="stratum+tcp://host:port or stratum+ssl://host:port")
-    g.add_argument("--wallet", default=os.environ.get("PRL_WALLET"), help="your prl1... address")
+    g.add_argument("--wallet", default=os.environ.get("PRL_WALLET"), help="prl1... address, or your F2Pool account name")
     g.add_argument("--worker", default=os.environ.get("PRL_WORKER", socket.gethostname()))
     g.add_argument("--password", default=os.environ.get("PRL_PASSWORD", "x"), help="e.g. x or d=<difficulty>")
-    g.add_argument("--gzip", action="store_true", help="gzip-compress submitted proofs (pool must support it)")
+    g.add_argument("--gzip", action="store_true", help="offer gzip proof compression (used only if the pool accepts it)")
     g.add_argument("--cert-version", type=int, default=None, help="override certificate version (default: from height)")
     g2 = ap.add_argument_group("gateway (solo) mode")
     g2.add_argument("--gateway", default=os.environ.get("PRL_GATEWAY"), help="uds:/tmp/pearlgw.sock or tcp:127.0.0.1:8337")
@@ -325,6 +325,8 @@ def main(argv=None):
     t.add_argument("--m", type=int, default=16384, help="rows of A per iteration (multiple of 128)")
     t.add_argument("--n", type=int, default=16384, help="columns of B per iteration (multiple of 256)")
     t.add_argument("--k", type=int, default=8192, help="common dimension (multiple of 128, 2048..8192)")
+    t.add_argument("--value-range", type=int, default=64, choices=[2, 4, 8, 16, 32, 64],
+                   help="A/B entries drawn from [-r, r-1]; small r makes proofs compress well (default 64)")
     ap.add_argument("--no-verify", action="store_true", help="skip local verification of shares (not recommended)")
     ap.add_argument("--stats-file", default=os.environ.get("PRL_STATS", "/tmp/prlminer-stats.json"))
     ap.add_argument("--selftest", action="store_true", help="check the GPU kernels against the CPU reference and exit")
@@ -354,8 +356,10 @@ def main(argv=None):
     else:
         if bool(a.pool) == bool(a.gateway):
             sys.exit("choose exactly one of --pool (with --wallet) or --gateway")
-        if a.pool and not (a.wallet and a.wallet.startswith(("prl1", "tprl1"))):
-            sys.exit("--wallet prl1... is required in pool mode")
+        if a.pool and not a.wallet:
+            sys.exit("--wallet is required in pool mode (prl1... address, or your account name on F2Pool)")
+        if a.pool and "f2pool" not in a.pool and not a.wallet.startswith(("prl1", "tprl1")):
+            log(f"note: wallet '{a.wallet}' is not a prl1 address - fine for account-based pools like F2Pool")
         try:
             from .proof import ProofBuilder  # noqa: F401
             import pearl_mining  # noqa: F401

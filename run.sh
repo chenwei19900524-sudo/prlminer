@@ -20,7 +20,7 @@ ARGS=(--devices "${DEVICES:-all}")
 if [[ -n "${GATEWAY:-}" ]]; then
   ARGS+=(--gateway "$GATEWAY")
 else
-  [[ "${WALLET:-}" == prl1* ]] || { echo "set WALLET=prl1... in $CONF"; exit 1; }
+  [[ -n "${WALLET:-}" && "${WALLET}" != *YOUR* && "${WALLET}" != *账户名* ]] || { echo "set WALLET in $CONF (F2Pool account name, or prl1... address for other pools)"; exit 1; }
   ARGS+=(--pool "${POOL:?set POOL in $CONF}" --wallet "$WALLET" --worker "${WORKER:-$(hostname)}" --password "${PASSWORD:-x}")
 fi
 # shellcheck disable=SC2206

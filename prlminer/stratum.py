@@ -61,6 +61,7 @@ class StratumClient:
         self._pending: dict[int, str] = {}
         self.accepted = self.rejected = 0
         self.last_job: PoolJob | None = None
+        self.use_gzip = False
         self.stop = threading.Event()
         self.connected = threading.Event()
 
@@ -85,8 +86,11 @@ class StratumClient:
         raw.settimeout(None)
         self._sock = raw
         f = raw.makefile("r", encoding="utf-8")
+        self.use_gzip = False
+        enc = ["gzip", "plain"] if self.compress else ["plain"]
         self._send("mining.authorize", {"wallet": self.wallet, "worker": self.worker, "pass": self.password,
-                                        "agent": f"prlminer/{__version__}"}, kind="authorize")
+                                        "agent": f"prlminer/{__version__}", "encoding": enc, "type": "v2"},
+                   kind="authorize")
         self.log(f"connected to pool {self.host}:{self.port}{' (TLS)' if self.tls else ''}")
         try:
             for line in f:
@@ -117,7 +121,7 @@ class StratumClient:
         if msg.get("method") == "mining.notify":
             p = msg.get("params") or {}
             height = int(p["height"])
-            cert = self.cert_override or cert_version_for_height(height)
+            cert = self.cert_override or int(p.get("cert_version") or cert_version_for_height(height))
             job = PoolJob(str(p["job_id"]), bytes.fromhex(p["header"]), height, parse_target(p["target"]), cert)
             if len(job.header) != 76:
                 self.log(f"pool sent a {len(job.header)}-byte header, expected 76; ignoring job")
@@ -133,7 +137,9 @@ class StratumClient:
             if err:
                 self.log(f"pool rejected login: {err}")
                 raise ConnectionError("authorize failed")
-            self.log(f"logged in as {self.wallet}.{self.worker}")
+            ack = msg.get("encoding") or (msg.get("result") if isinstance(msg.get("result"), dict) else {}).get("encoding")
+            self.use_gzip = self.compress and (ack == "gzip" or (isinstance(ack, list) and "gzip" in ack))
+            self.log(f"logged in as {self.wallet}.{self.worker}" + ("  (gzip proofs)" if self.use_gzip else ""))
         elif kind == "submit":
             if err:
                 self.rejected += 1
@@ -148,7 +154,7 @@ class StratumClient:
                 self.log(f"share accepted  accepted {self.accepted} rejected {self.rejected}")
 
     def submit(self, job: PoolJob, plain_proof_b64: str):
-        if self.compress:
+        if self.use_gzip:
             plain_proof_b64 = base64.b64encode(gzip.compress(base64.b64decode(plain_proof_b64), 1)).decode()
         self._send("mining.submit", {"job_id": job.job_id, "plain_proof": plain_proof_b64}, kind="submit")
 
