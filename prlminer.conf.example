@@ -1,0 +1,23 @@
+# /etc/prlminer.conf — read by run.sh (bash syntax)
+
+# Your Pearl address (prl1...). All shares mine to this address; there is no dev fee.
+WALLET="prl1YOUR_ADDRESS_HERE"
+WORKER="$(hostname)"
+
+# Pool speaking the Pearl Stratum dialect (plain-proof shares). Examples:
+#   stratum+tcp://prl.suprnova.cc:3373          (TLS: stratum+ssl://prl.suprnova.cc:3374)
+#   stratum+tcp://prl-hk.kryptex.network:7048   (Hong Kong; compatibility not yet confirmed, see README)
+POOL="stratum+tcp://prl.suprnova.cc:3373"
+PASSWORD="x"
+
+# Solo instead of pool: install with --with-gateway, run pearl-gateway, then set GATEWAY and empty POOL
+# GATEWAY="uds:/tmp/pearlgw.sock"
+GATEWAY=""
+
+DEVICES="all"           # or "0,1"
+EXTRA_ARGS=""           # e.g. "--m 16384 --n 16384 --k 8192"
+
+# RTX 3090 tuning (applied with nvidia-smi before mining; empty = leave as is)
+POWER_LIMIT=300         # watts
+CORE_LOCK="1500,1800"   # MHz min,max; lower the max if the self test or mining becomes unstable
+APPLY_OC=1              # set 0 on HiveOS if you prefer the dashboard's OC profile
