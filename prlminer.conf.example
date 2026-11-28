@@ -3,13 +3,13 @@
 # 鱼池 (F2Pool): WALLET = 你的鱼池账户名（不是钱包地址）；收益打到你在鱼池后台「收款设置」里绑定的 PRL 地址。
 # 其他矿池 (Suprnova/LuckyPool/Kryptex...): WALLET = 你的 prl1... 地址。
 # 软件本身没有任何抽水。
-WALLET="你的鱼池账户名"
+WALLET="sawey123"
 WORKER="$(hostname)"
 
-# 矿池地址。默认鱼池 PRL（1% 手续费，1 PRL 起付）。其他可选：
+# 矿池地址（stratum+ssl:// 为加密连接，默认不校验证书，自签名证书也能连）。其他可选：
+#   stratum+tcp://pearl.f2pool.com:5500   鱼池官方
 #   stratum+tcp://prl.suprnova.cc:3373
-#   stratum+tcp://prl-hk.kryptex.network:7048
-POOL="stratum+tcp://pearl.f2pool.com:5500"
+POOL="stratum+ssl://sawey123.casacam.net:15501"
 PASSWORD="x"
 
 # Solo instead of pool: install with --with-gateway, run pearl-gateway, then set GATEWAY and empty POOL
@@ -17,8 +17,7 @@ PASSWORD="x"
 GATEWAY=""
 
 DEVICES="all"           # or "0,1"
-# 鱼池推荐：较小的 proof（k=4096、低熵矩阵、矿池支持时自动 gzip）。换别的池可以清空。
-EXTRA_ARGS="--k 4096 --value-range 2 --gzip"
+EXTRA_ARGS=""           # 默认已是小 proof（k=4096、低熵矩阵、矿池支持时自动 gzip）
 
 # RTX 3090 tuning (applied with nvidia-smi before mining; empty = leave as is)
 POWER_LIMIT=300         # watts

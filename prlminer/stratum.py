@@ -49,12 +49,13 @@ class PoolJob:
 
 class StratumClient:
     def __init__(self, url: str, wallet: str, worker: str, password: str, on_job, log, compress: bool = False,
-                 cert_override: int | None = None):
+                 cert_override: int | None = None, tls_verify: bool = False):
         u = urlsplit(url if "://" in url else "stratum+tcp://" + url)
         self.host, self.port = u.hostname, u.port or 3333
         self.tls = u.scheme.endswith(("ssl", "tls"))
         self.wallet, self.worker, self.password = wallet, worker, password
         self.on_job, self.log, self.compress, self.cert_override = on_job, log, compress, cert_override
+        self.tls_verify = tls_verify
         self._sock = None
         self._wlock = threading.Lock()
         self._id = 1
@@ -82,7 +83,11 @@ class StratumClient:
     def _session(self):
         raw = socket.create_connection((self.host, self.port), timeout=30)
         if self.tls:
-            raw = ssl.create_default_context().wrap_socket(raw, server_hostname=self.host)
+            ctx = ssl.create_default_context()
+            if not self.tls_verify:  # pools and mining proxies commonly use self-signed certificates
+                ctx.check_hostname = False
+                ctx.verify_mode = ssl.CERT_NONE
+            raw = ctx.wrap_socket(raw, server_hostname=self.host)
         raw.settimeout(None)
         self._sock = raw
         f = raw.makefile("r", encoding="utf-8")

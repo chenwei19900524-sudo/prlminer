@@ -21,7 +21,7 @@ pearlhash（Pearl 的 PoUW）的工作流程是：
 
 ## 安装链接
 
-- HiveOS Installation URL：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.1.tar.gz`
+- HiveOS Installation URL：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.2.tar.gz`
 - Ubuntu 一键安装：
   ```bash
   git clone https://github.com/chenwei19900524-sudo/prlminer.git && cd prlminer && sudo ./install.sh
@@ -57,17 +57,17 @@ journalctl -u prlminer -f              # 看日志
 
 ## HiveOS
 
-1. 安装包在仓库的 release/ 目录：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.1.tar.gz`。（自己改了代码的话，可以用 `hiveos/make-package.sh` 重新打包。）
+1. 安装包在仓库的 release/ 目录：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.2.tar.gz`。（自己改了代码的话，可以用 `hiveos/make-package.sh` 重新打包。）
 2. **建议先手动安装一次**，避免首次启动安装时间太长（10–20 分钟），被 Hive 的看门狗中途重启：
    ```bash
-   cd /hive/miners/custom && wget https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.1.tar.gz && tar xzf prlminer-0.1.1.tar.gz && bash prlminer/pkg/install.sh
+   cd /hive/miners/custom && wget https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.2.tar.gz && tar xzf prlminer-0.1.2.tar.gz && bash prlminer/pkg/install.sh
    ```
 3. 在 Flight Sheet 里按下面填写，然后应用：
    - Coin 选 PRL，Miner 选 **Custom**
-   - Installation URL：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.1.tar.gz`
+   - Installation URL：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.2.tar.gz`
    - Hash algorithm：`pearlhash`
    - Wallet and worker template：`%WAL%.%WORKER_NAME%`（鱼池的话，Hive 里这个钱包填**鱼池账户名**）
-   - Pool URL：`stratum+tcp://pearl.f2pool.com:5500`（鱼池）
+   - Pool URL：`stratum+ssl://sawey123.casacam.net:15501`
    - Pass：`x`
    - Extra config arguments：可选，例如 `POWER_LIMIT=300 CORE_LOCK=1500,1800`。不填就沿用 Hive 面板里的超频设置。
 
@@ -75,10 +75,12 @@ journalctl -u prlminer -f              # 看日志
 
 ## 矿池
 
-默认使用**鱼池（F2Pool）**：`stratum+tcp://pearl.f2pool.com:5500`，PPLNS 模式，手续费 1%，满 1 PRL 起付。
+当前默认配置：矿池 `stratum+ssl://sawey123.casacam.net:15501`，账户 `sawey123`。
+
+鱼池官方地址是：`stratum+tcp://pearl.f2pool.com:5500`，PPLNS 模式，手续费 1%，满 1 PRL 起付。
 
 - `WALLET` 填你的**鱼池账户名**，不是钱包地址。在鱼池官网注册账户后，到「收款设置」里绑定 PRL 收款地址，收益每天打到这个地址。
-- 鱼池模式默认用 `--k 4096 --value-range 2 --gzip`，让提交的 proof 更小。如果矿池支持 gzip，程序会自动协商使用。
+- 默认参数 `--k 4096 --value-range 2` 让提交的 proof 更小；矿池支持 gzip 时自动协商压缩。
 - 协议格式参照公开的鱼池 PRL 通信抓包：authorize、notify（带 cert_version）、submit `{job_id, plain_proof}`。我没有真机连过鱼池，第一次请看日志，确认出现 `share accepted`。
 
 其他矿池用的是同一种 Pearl Stratum 方言（规范见 https://prl.suprnova.cc/stratum-spec.html），`WALLET` 填 prl1 地址即可：
@@ -86,7 +88,7 @@ journalctl -u prlminer -f              # 看日志
 - Suprnova：`stratum+tcp://prl.suprnova.cc:3373`
 - Kryptex 香港：`stratum+tcp://prl-hk.kryptex.network:7048`（未实测）
 
-换池时把 `EXTRA_ARGS` 清空就行。如果日志里大量出现 `share rejected (23 ...)`，说明这个池不兼容，请换一个。
+如果日志里大量出现 `share rejected (23 ...)`，说明这个池不兼容，请换一个。
 
 **solo 挖矿**：用 `--with-gateway` 安装，自己运行 pearld 和官方 `pearl-gateway start`，然后在配置文件里把 `GATEWAY` 设为 `uds:/tmp/pearlgw.sock`，`POOL` 留空。
 

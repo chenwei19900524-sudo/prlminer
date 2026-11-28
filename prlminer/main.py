@@ -128,7 +128,8 @@ class PoolFeed(Feed):
         from .stratum import StratumClient
 
         self.client = StratumClient(args.pool, args.wallet, args.worker, args.password, self._on_job, log,
-                                    compress=args.gzip, cert_override=args.cert_version)
+                                    compress=not args.no_gzip, cert_override=args.cert_version,
+                                    tls_verify=args.tls_verify)
         self.thread = threading.Thread(target=self.client.run, daemon=True)
 
     def start(self):
@@ -315,7 +316,9 @@ def main(argv=None):
     g.add_argument("--wallet", default=os.environ.get("PRL_WALLET"), help="prl1... address, or your F2Pool account name")
     g.add_argument("--worker", default=os.environ.get("PRL_WORKER", socket.gethostname()))
     g.add_argument("--password", default=os.environ.get("PRL_PASSWORD", "x"), help="e.g. x or d=<difficulty>")
-    g.add_argument("--gzip", action="store_true", help="offer gzip proof compression (used only if the pool accepts it)")
+    g.add_argument("--no-gzip", action="store_true", help="do not offer gzip proof compression (used only if the pool accepts it)")
+    g.add_argument("--gzip", action="store_true", help=argparse.SUPPRESS)
+    g.add_argument("--tls-verify", action="store_true", help="verify the pool's TLS certificate (off by default: self-signed certs are common)")
     g.add_argument("--cert-version", type=int, default=None, help="override certificate version (default: from height)")
     g2 = ap.add_argument_group("gateway (solo) mode")
     g2.add_argument("--gateway", default=os.environ.get("PRL_GATEWAY"), help="uds:/tmp/pearlgw.sock or tcp:127.0.0.1:8337")
@@ -324,9 +327,9 @@ def main(argv=None):
     t.add_argument("--devices", default=os.environ.get("PRL_DEVICES", "all"), help="GPU indices, e.g. 0,1")
     t.add_argument("--m", type=int, default=16384, help="rows of A per iteration (multiple of 128)")
     t.add_argument("--n", type=int, default=16384, help="columns of B per iteration (multiple of 256)")
-    t.add_argument("--k", type=int, default=8192, help="common dimension (multiple of 128, 2048..8192)")
-    t.add_argument("--value-range", type=int, default=64, choices=[2, 4, 8, 16, 32, 64],
-                   help="A/B entries drawn from [-r, r-1]; small r makes proofs compress well (default 64)")
+    t.add_argument("--k", type=int, default=4096, help="common dimension (multiple of 128, 2048..8192)")
+    t.add_argument("--value-range", type=int, default=2, choices=[2, 4, 8, 16, 32, 64],
+                   help="A/B entries drawn from [-r, r-1]; small r makes proofs compress well (default 2)")
     ap.add_argument("--no-verify", action="store_true", help="skip local verification of shares (not recommended)")
     ap.add_argument("--stats-file", default=os.environ.get("PRL_STATS", "/tmp/prlminer-stats.json"))
     ap.add_argument("--selftest", action="store_true", help="check the GPU kernels against the CPU reference and exit")

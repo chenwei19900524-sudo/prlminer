@@ -115,7 +115,7 @@ port = srv.getsockname()[1]
 threading.Thread(target=pool_server, args=(srv,), daemon=True).start()
 threading.Timer(3.5, M.STOP.set).start()
 try:
-    M.main(["--pool", f"stratum+tcp://127.0.0.1:{port}", "--wallet", "test123", "--gzip", "--value-range", "2", "--worker", "rig1",
+    M.main(["--pool", f"stratum+tcp://127.0.0.1:{port}", "--wallet", "test123", "--value-range", "2", "--worker", "rig1",
             "--m", "128", "--n", "256", "--k", "2048", "--stats-file", "/tmp/prl-test-stats.json"])
 except SystemExit as e:
     code = e.code
