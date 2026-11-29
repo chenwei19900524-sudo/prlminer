@@ -102,6 +102,16 @@ def cmd_status(args):
     print("(计数为新建连接的首包，执行 apply 后清零)")
 
 
+def cmd_paths(args):
+    """One ftun -path spec per WAN: bound to the WAN's interface and marked with its probe mark, so tunnel
+    traffic always leaves through that WAN's own gateway even while mwr has failed its LAN traffic over."""
+    cfg = load(args.config, resolve_vps=False)
+    for w in cfg.wans:
+        if w.interface in args.exclude or w.name in args.exclude:
+            continue
+        print(f"{w.name}:dev={w.interface},mark={hex(w.probe_mark)}")
+
+
 def cmd_vps(args):
     cfg = load(args.config, resolve_vps=False)
     a = args.vps_cmd
@@ -145,6 +155,10 @@ def build_parser():
     p.set_defaults(fn=cmd_refresh)
     with_run_opts(sub.add_parser("down", help="撤销所有 mwr 规则")).set_defaults(fn=cmd_down)
     sub.add_parser("status", help="查看 WAN 状态和各策略命中情况").set_defaults(fn=cmd_status)
+
+    p = sub.add_parser("paths", help="为 ftun 隧道输出每条 WAN 的 -path 参数")
+    p.add_argument("--exclude", action="append", default=[], help="排除的 WAN 名称或接口（如隧道自己的 wg-ftun）")
+    p.set_defaults(fn=cmd_paths)
 
     vp = sub.add_parser("vps", help="VPS 集中管理")
     vs = vp.add_subparsers(dest="vps_cmd", required=True)

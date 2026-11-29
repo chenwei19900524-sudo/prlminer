@@ -45,6 +45,7 @@ mwr status
 | `mwr refresh` | 重新探测网关和线路健康状态并更新路由，由定时器每 20 秒调用 |
 | `mwr status` | 查看线路状态、延迟和各策略的命中次数 |
 | `mwr down` | 撤销所有规则，恢复系统默认路由 |
+| `mwr paths` | 输出每条 WAN 的 ftun `-path` 参数（隧道多线路用，见 `../ftun`） |
 | `mwr vps list` | 列出 VPS |
 | `mwr vps status [all\|名称\|tag:x]` | 并发查看在线状态、负载、内存、磁盘、流量和系统版本 |
 | `mwr vps exec <目标> -- <命令>` | 批量执行命令，例如 `mwr vps exec tag:jp -- apt-get -y upgrade` |
