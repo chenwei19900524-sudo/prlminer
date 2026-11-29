@@ -10,8 +10,8 @@ set -euo pipefail
 IFACE=wg-ftun
 NET_SRV=10.99.0.1
 NET_CLI=10.99.0.2
-WG_PORT=51820          # server: WireGuard listens here, only reachable from localhost
-LOCAL_PORT=51821       # client: ftun's local endpoint that WireGuard talks to
+WG_PORT=51830          # server: WireGuard listens here, only reachable from localhost (auto-picks a free one)
+LOCAL_PORT=51831       # client: ftun's local endpoint that WireGuard talks to (auto-picks a free one)
 MTU=1380               # 1492(PPPoE) - 28(IP/UDP) - 26(ftun) - 32(WireGuard) - margin
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 
@@ -31,6 +31,27 @@ install_bin() {
     install -m 755 "$src" /usr/local/bin/ftun
   fi
   echo "已安装 $(/usr/local/bin/ftun version)"
+}
+
+udp_port_busy() { ss -Hulpn "sport = :$1" 2>/dev/null | grep -q .; }
+
+# first free UDP port starting at $1 (an existing WireGuard on 51820 etc. is left alone)
+pick_udp_port() {
+  local p=$1
+  while udp_port_busy "$p"; do p=$((p + 1)); [ "$p" -lt $(( $1 + 100 )) ] || die "找不到空闲 UDP 端口"; done
+  echo "$p"
+}
+
+# stop a previous ftun install so re-running the script is clean
+stop_previous() {
+  systemctl stop "wg-quick@$IFACE" ftun-client ftun-server 2>/dev/null || true
+  ip link del "$IFACE" 2>/dev/null || true
+}
+
+check_subnet() {
+  local hit
+  hit=$(ip -4 -br addr | awk -v ifc="$IFACE" '$1 != ifc' | grep -E ' 10\.99\.0\.[0-3]/' || true)
+  [ -z "$hit" ] || die "10.99.0.0/30 已被其他接口使用: $hit"
 }
 
 tune_sysctl() {
@@ -94,6 +115,11 @@ cmd_server() {
   done
   apt_deps
   install_bin
+  stop_previous
+  check_subnet
+  udp_port_busy "$port" && die "UDP $port 已被占用（$(ss -Hulpn "sport = :$port" | awk '{print $NF}' | head -1)），请用 --port 换一个"
+  WG_PORT=$(pick_udp_port $WG_PORT)
+  echo "WireGuard 使用本地端口 $WG_PORT（仅本机可访问）"
   tune_sysctl
   if [ -z "$pubip" ]; then
     pubip=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}')
@@ -181,6 +207,9 @@ cmd_client() {
 
   apt_deps
   install_bin
+  stop_previous
+  check_subnet
+  LOCAL_PORT=$(pick_udp_port $LOCAL_PORT)
   tune_sysctl
 
   if [ -z "$paths" ] && command -v mwr >/dev/null; then
