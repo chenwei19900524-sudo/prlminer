@@ -1,0 +1,75 @@
+# mwr 配置示例 —— 复制到 /etc/mwr/config.yaml 后按实际情况修改
+# 修改后执行:  mwr check && mwr apply
+
+lan:
+  # 需要做分流的内网接口（网桥或网卡）
+  interfaces: [br-lan]
+
+# 每条外网线路。table 同时也是防火墙标记(mark)，省略时自动从 101 开始分配
+wans:
+  - name: ct                 # 电信
+    interface: eth1
+    gateway: auto            # auto = 自动从 DHCP 默认路由获取; 也可写死 IP
+    probe: 223.5.5.5         # 可选: 探测地址，ping 不通就自动切走该线路的流量
+  - name: cu                 # 联通 PPPoE
+    interface: ppp0
+    gateway: none            # PPPoE / 点对点接口不需要网关（auto 也会自动识别）
+    probe: 119.29.29.29
+  - name: cm                 # 移动
+    interface: eth3
+    gateway: 192.168.3.1
+
+# 没有命中任何策略的流量走这条线路
+default_wan: ct
+
+# 分流策略：从上到下匹配，第一个命中的生效；同一条策略内的条件是“并且”关系
+# 可用条件: src / src_mac / dst / dst_file / domains / domain_file / proto / dport
+policies:
+  - name: nas
+    src: [192.168.1.20]            # 这台设备全部走联通
+    wan: cu
+
+  - name: game-pc
+    src_mac: ["aa:bb:cc:dd:ee:ff"]
+    proto: udp
+    dport: [3074, "27000-27050"]
+    wan: cm
+
+  - name: to-vps-hk
+    dst: ["vps:hk1"]               # 引用下面 vps.hosts 里的主机；也支持 vps:tag:hk 和 vps:*
+    wan: cu
+
+  - name: to-vps-jp
+    dst: ["vps:tag:jp"]
+    wan: cm
+
+  - name: cn-ip
+    dst_file: lists/cn.txt         # 每行一个 IP/网段，相对路径基于本配置文件所在目录
+    wan: ct
+
+  - name: download
+    domains: [example-mirror.org]  # 域名分流需要 dnsmasq >= 2.87 作为内网 DNS（会自动包含子域名）
+    domain_file: lists/download-domains.txt
+    wan: cm
+
+dnsmasq:
+  conf: /etc/dnsmasq.d/mwr.conf
+
+# VPS 集中管理（通过 SSH 密钥登录，不支持密码）
+vps:
+  defaults:
+    user: root
+    port: 22
+    identity: ~/.ssh/id_ed25519
+  hosts:
+    - name: hk1
+      host: 203.0.113.10
+      tags: [hk]
+    - name: jp1
+      host: 198.51.100.20
+      user: ubuntu
+      tags: [jp]
+    - name: jp2
+      host: 198.51.100.21
+      port: 2222
+      tags: [jp]

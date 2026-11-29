@@ -1,0 +1,8 @@
+[Unit]
+Description=mwr: re-detect WAN gateways / health and update routes
+After=mwr.service
+Requisite=mwr.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mwr refresh

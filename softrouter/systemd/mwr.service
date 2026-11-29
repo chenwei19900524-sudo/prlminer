@@ -1,0 +1,14 @@
+[Unit]
+Description=mwr multi-WAN policy routing
+Wants=network-online.target
+After=network-online.target nftables.service dnsmasq.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/mwr apply
+ExecReload=/usr/local/bin/mwr apply
+ExecStop=/usr/local/bin/mwr down
+
+[Install]
+WantedBy=multi-user.target
