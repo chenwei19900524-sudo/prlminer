@@ -95,6 +95,19 @@ WantedBy=multi-user.target
 EOF
 }
 
+# Network managers can strip addresses from interfaces they don't own (seen on a HiveOS rig: wg-ftun came up
+# with no IPv4 address, so 10.99.0.x was routed out of eth1). Tell them to leave wg-ftun alone; wg-quick's
+# PostUp also re-asserts the address.
+unmanage_iface() {
+  mkdir -p /etc/systemd/network
+  printf '[Match]\nName=%s\n\n[Link]\nUnmanaged=yes\n' "$IFACE" > "/etc/systemd/network/00-$IFACE.network"
+  if [ -d /etc/NetworkManager/conf.d ]; then
+    printf '[keyfile]\nunmanaged-devices=interface-name:%s\n' "$IFACE" > "/etc/NetworkManager/conf.d/90-$IFACE.conf"
+    systemctl reload NetworkManager 2>/dev/null || true
+  fi
+  if systemctl is-active --quiet systemd-networkd; then networkctl reload 2>/dev/null || true; fi
+}
+
 wg_dropin() { # make wg-quick follow ftun
   mkdir -p "/etc/systemd/system/wg-quick@$IFACE.service.d"
   cat > "/etc/systemd/system/wg-quick@$IFACE.service.d/ftun.conf" <<EOF
@@ -141,6 +154,7 @@ Address = $NET_SRV/30
 ListenPort = $WG_PORT
 PrivateKey = $spriv
 MTU = $MTU
+PostUp = sleep 1; ip -4 addr replace $NET_SRV/30 dev %i
 
 [Peer]
 PublicKey = $cpub
@@ -167,6 +181,7 @@ table inet ftun {
     }
 }
 EOF
+  unmanage_iface
   unit ftun-nft "ftun NAT rules" "/usr/sbin/nft -f /etc/ftun/nft-server.conf" ""
   sed -i 's/^ExecStart=/Type=oneshot\nRemainAfterExit=yes\nExecStart=/; /^Restart/d' /etc/systemd/system/ftun-nft.service
   unit ftun-server "ftun server" "/usr/local/bin/ftun server -listen 0.0.0.0:$port -key-file /etc/ftun/key -wg 127.0.0.1:$WG_PORT" "ftun-nft.service"
@@ -242,6 +257,7 @@ cmd_client() {
 Address = $NET_CLI/30
 PrivateKey = $cpriv
 MTU = $MTU
+PostUp = sleep 1; ip -4 addr replace $NET_CLI/30 dev %i
 # 不让 wg-quick 改路由：由 mwr 把它当作一条 WAN 按策略分流
 Table = off
 
@@ -251,6 +267,7 @@ Endpoint = 127.0.0.1:$LOCAL_PORT
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 15
 EOF
+  unmanage_iface
   unit ftun-client "ftun client" \
     "/usr/local/bin/ftun client -server $server -key-file /etc/ftun/key -listen 127.0.0.1:$LOCAL_PORT -mode $mode -fec $fec$path_args" \
     "mwr.service"
@@ -259,6 +276,10 @@ EOF
   systemctl enable ftun-client "wg-quick@$IFACE" >/dev/null 2>&1
   systemctl restart ftun-client "wg-quick@$IFACE"
   sleep 3
+  if ! ip -4 -br addr show "$IFACE" | grep -q "$NET_CLI"; then
+    echo "警告: $IFACE 上没有 $NET_CLI 地址（被其他网络管理程序清除?），正在补上"
+    ip -4 addr replace $NET_CLI/30 dev "$IFACE"
+  fi
   if ping -c 8 -W 2 $NET_SRV >/dev/null 2>&1; then
     echo "隧道已连通：ping $NET_SRV 成功"
   else
@@ -286,7 +307,8 @@ cmd_uninstall() {
   systemctl disable --now "wg-quick@$IFACE" ftun-client ftun-server ftun-nft 2>/dev/null || true
   nft delete table inet ftun 2>/dev/null || true
   rm -rf "/etc/systemd/system/wg-quick@$IFACE.service.d" /etc/systemd/system/ftun-{client,server,nft}.service
-  rm -f "/etc/wireguard/$IFACE.conf" /etc/sysctl.d/90-ftun.conf
+  rm -f "/etc/wireguard/$IFACE.conf" /etc/sysctl.d/90-ftun.conf \
+        "/etc/systemd/network/00-$IFACE.network" "/etc/NetworkManager/conf.d/90-$IFACE.conf"
   rm -rf /etc/ftun
   systemctl daemon-reload
   echo "已卸载（/usr/local/bin/ftun 保留）"
