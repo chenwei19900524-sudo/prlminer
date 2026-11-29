@@ -64,6 +64,18 @@ policies:
   - {name: via-vn, src: [192.168.1.50], wan: vn}
 ```
 
+## 手机（Hiddify）直连越南
+
+Hiddify 不支持 ftun 协议。手机在外面用流量时，可以在越南 VPS 上另装一个 Hysteria2（基于 QUIC，适合丢包高的长距离线路），用 Hiddify 扫码导入：
+
+```bash
+sudo ./scripts/phone-setup.sh install              # 默认 UDP 8443，自签名证书
+sudo ./scripts/phone-setup.sh install --domain vn.example.com --email you@example.com   # 有域名时用正式证书，更安全
+sudo ./scripts/phone-setup.sh show                 # 再次显示二维码
+```
+
+在家连 Wi-Fi 时不需要这个：直接用 mwr 的 `src_mac`/`src` 策略让手机走 `vn` 线路，还能用上 FEC 和多线路。
+
 ## 参数怎么选
 
 | 线路情况 | 建议 |
