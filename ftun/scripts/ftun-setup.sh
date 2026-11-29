@@ -171,6 +171,21 @@ EOF
   sed -i 's/^ExecStart=/Type=oneshot\nRemainAfterExit=yes\nExecStart=/; /^Restart/d' /etc/systemd/system/ftun-nft.service
   unit ftun-server "ftun server" "/usr/local/bin/ftun server -listen 0.0.0.0:$port -key-file /etc/ftun/key -wg 127.0.0.1:$WG_PORT" "ftun-nft.service"
   wg_dropin ftun-server
+  # a host firewall (ufw / iptables DROP policy) would drop traffic arriving on wg-ftun even though the
+  # WireGuard handshake (which only uses localhost) succeeds — open the tunnel explicitly
+  if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
+    ufw allow "$port"/udp >/dev/null
+    ufw allow in on "$IFACE" >/dev/null
+    ufw route allow in on "$IFACE" out on "$wan_if" >/dev/null
+    echo "已在 ufw 中放行 UDP $port 和隧道接口 $IFACE"
+  elif iptables -S INPUT 2>/dev/null | grep -q '^-P INPUT DROP' || iptables -S FORWARD 2>/dev/null | grep -q '^-P FORWARD DROP'; then
+    iptables -C INPUT -i "$IFACE" -j ACCEPT 2>/dev/null || iptables -I INPUT -i "$IFACE" -j ACCEPT
+    iptables -C INPUT -p udp --dport "$port" -j ACCEPT 2>/dev/null || iptables -I INPUT -p udp --dport "$port" -j ACCEPT
+    iptables -C FORWARD -i "$IFACE" -j ACCEPT 2>/dev/null || iptables -I FORWARD -i "$IFACE" -j ACCEPT
+    iptables -C FORWARD -o "$IFACE" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null \
+      || iptables -I FORWARD -o "$IFACE" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+    echo "警告: iptables 默认策略为 DROP，已临时放行隧道；如需重启后保留请保存规则（如 netfilter-persistent save）"
+  fi
   systemctl daemon-reload
   systemctl enable ftun-nft ftun-server "wg-quick@$IFACE" >/dev/null 2>&1
   systemctl restart ftun-nft ftun-server "wg-quick@$IFACE"
@@ -244,7 +259,7 @@ EOF
   systemctl enable ftun-client "wg-quick@$IFACE" >/dev/null 2>&1
   systemctl restart ftun-client "wg-quick@$IFACE"
   sleep 3
-  if ping -c 3 -W 2 $NET_SRV >/dev/null 2>&1; then
+  if ping -c 8 -W 2 $NET_SRV >/dev/null 2>&1; then
     echo "隧道已连通：ping $NET_SRV 成功"
   else
     echo "警告: 暂时 ping 不通 $NET_SRV，用 'ftun status' 和 'journalctl -u ftun-client' 排查"
