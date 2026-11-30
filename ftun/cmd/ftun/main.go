@@ -60,6 +60,21 @@ func main() {
 			log.Fatal(err)
 		}
 		fmt.Println(base64.RawURLEncoding.EncodeToString(b))
+	case "base64":
+		// used by the OpenWrt setup script: BusyBox there often has no base64 applet
+		b, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if len(os.Args) > 2 && os.Args[2] == "-d" {
+			out, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b)))
+			if err != nil {
+				log.Fatal(err)
+			}
+			os.Stdout.Write(out)
+		} else {
+			fmt.Println(base64.StdEncoding.EncodeToString(b))
+		}
 	case "version", "-v", "--version":
 		fmt.Println("ftun", version)
 	default:

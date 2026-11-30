@@ -64,6 +64,18 @@ policies:
   - {name: via-vn, src: [192.168.1.50], wan: vn}
 ```
 
+## 服务端装在 OpenWrt 路由器上
+
+```sh
+# 在路由器上（SSH 登录后）
+wget -O /tmp/ftun-openwrt.sh https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/claude/kind-euler-13zvb9/ftun/scripts/ftun-openwrt.sh
+sh /tmp/ftun-openwrt.sh server                 # 公网 IP 自动取 WAN 口；光猫拨号/内网时加 --public-ip 公网IP或DDNS域名
+```
+- 自动识别架构（x86_64 / aarch64 / armv7 / armv5 / mips / mipsel / i386），下载对应的 `release/ftun-linux-*`，约 7MB，需要闪存剩余 9MB 以上。
+- 用 uci 建 `wgftun` 接口、`ftun` 防火墙区域（转发并 NAT 到 wan），放行 wan 口 UDP 4500，procd 管理 `ftun` 服务（开机自启、崩溃重启）。
+- 路由器下载不了 GitHub 时：在电脑上下载对应的二进制文件，scp 到路由器 `/tmp/ftun`，再执行 `sh ftun-openwrt.sh server --bin /tmp/ftun`。
+- 打印的令牌在 Ubuntu 客户端上照常使用：`sudo ./scripts/ftun-setup.sh client '令牌'`。
+
 ## 手机（Hiddify）直连越南
 
 Hiddify 不支持 ftun 协议。手机在外面用流量时，可以在越南 VPS 上另装一个 Hysteria2（基于 QUIC，适合丢包高的长距离线路），用 Hiddify 扫码导入：
