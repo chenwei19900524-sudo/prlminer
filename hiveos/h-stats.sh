@@ -3,7 +3,7 @@
 # prlminer reports multiply-accumulates per second; Hive shows them in its own units (1 TH/s = 1e9 kH/s).
 STATS_FILE=/run/prlminer-stats.json
 khs=0
-stats='{"hs":[],"hs_units":"khs","temp":[],"fan":[],"uptime":0,"ar":[0,0],"algo":"pearlhash","ver":"0.1.2"}'
+stats='{"hs":[],"hs_units":"khs","temp":[],"fan":[],"uptime":0,"ar":[0,0],"algo":"pearlhash","ver":"0.1.3"}'
 
 if [[ -f $STATS_FILE ]] && (( $(date +%s) - $(stat -c %Y "$STATS_FILE") < 60 )); then
   doc=$(< "$STATS_FILE")

@@ -8,6 +8,18 @@ PY="$PREFIX/venv/bin/python"
 CONF=${PRLMINER_CONF:-/etc/prlminer.conf}
 [[ -f "$CONF" ]] && . "$CONF"
 
+export CUDA_DEVICE_ORDER=PCI_BUS_ID   # CUDA index == nvidia-smi index
+# GPUs masked by minerops (AI ops) as persistently faulty
+for EXCL in /hive-config/minerops-exclude-gpus /etc/minerops-exclude-gpus; do
+  if [[ -s $EXCL ]] && command -v nvidia-smi >/dev/null; then
+    ex=",$(tr -d ' \n' < "$EXCL"),"; keep=()
+    [[ "${DEVICES:-all}" == all ]] && DEVICES=$(nvidia-smi --query-gpu=index --format=csv,noheader | paste -sd,)
+    for d in ${DEVICES//,/ }; do [[ $ex == *",$d,"* ]] || keep+=("$d"); done
+    (( ${#keep[@]} )) && DEVICES=$(IFS=,; echo "${keep[*]}") && echo "prlminer: minerops excluded GPUs ${ex//,/ }"
+    break
+  fi
+done
+
 cd "$APP"
 if [[ $# -gt 0 ]]; then exec "$PY" -m prlminer --devices "${DEVICES:-all}" "$@"; fi
 

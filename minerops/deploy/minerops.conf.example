@@ -1,0 +1,87 @@
+# minerops configuration. Secrets can also come from the environment / an existing monitor's .env
+# (HIVE_TOKEN, F2POOL_API_SECRET, ...) via [general] import_env - nothing has to be copied here.
+
+[general]
+# existing monitoring system's env file(s), comma separated; read-only
+import_env =
+state_dir = /var/lib/minerops
+log_dir = /var/log/minerops
+
+[hiveos]
+token =
+api = https://api2.hiveos.farm/api/v2
+# empty = every farm the token can see
+farm_ids =
+interval = 60
+max_requests_per_minute = 20
+
+[f2pool]
+api_secret =
+api = https://api.f2pool.com
+# F2Pool account names (comma separated)
+accounts =
+# coin name as F2Pool's API spells it
+currency = pearl
+interval = 600
+
+[ssh]
+enabled = true
+user = root
+port = 22
+identity_file =
+use_tailscale = true
+# explicit rig -> address overrides: rig01=100.64.0.11, rig02=192.168.1.52
+host_map =
+deep_check_interval = 300
+
+[ops]
+ai_enabled = true
+# observe -> canary -> stage25 -> stage50 -> full (automatic when auto_promote = true)
+initial_mode = observe
+auto_promote = true
+observe_hours = 1
+stage_hours = 12
+# rig names for the canary stage; empty = pick the 2 healthiest small rigs automatically
+canary_rigs =
+canary_count = 2
+canary_validation = true
+# critical-overheat protection runs even when AI ops is switched off (never during emergency stop)
+thermal_protection_always = true
+max_restarts_per_rig = 2
+restart_window_min = 30
+max_concurrent_disruptive = 2
+min_seconds_between_reboots = 120
+max_fleet_fraction_in_remediation = 0.15
+batch_fault_fraction = 0.3
+temp_warn = 80
+temp_crit = 88
+memtemp_warn = 100
+memtemp_crit = 108
+reject_ratio_warn = 0.05
+hash_drop_ratio = 0.7
+# only these rigs (names) are managed; empty = all rigs of the farms above
+managed_rigs =
+excluded_rigs =
+
+[codex]
+# auto = use Codex CLI when installed and logged in; rules keep working without it
+enabled = auto
+command = codex exec --skip-git-repo-check --sandbox read-only -
+timeout = 180
+max_calls_per_hour = 6
+
+[notify]
+telegram_bot_token =
+telegram_chat_id =
+serverchan_key =
+wecom_webhook =
+dingtalk_webhook =
+feishu_webhook =
+webhook_url =
+daily_report_hour = 9
+
+[web]
+listen = 127.0.0.1:8787
+# e.g. the Tailscale address: 100.x.y.z:8787 (installer fills this in)
+extra_listen =
+admin_token =

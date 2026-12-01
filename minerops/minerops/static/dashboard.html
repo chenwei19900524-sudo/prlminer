@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 矿机运维</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1d2330;--mut:#6b7385;--line:#e3e6ec;--ok:#1f9d55;--warn:#c98a00;--bad:#d64545;--acc:#2f6fdf;--chip:#eef1f6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11141a;--card:#1a1f28;--fg:#e6e9ef;--mut:#99a1b3;--line:#2a313d;--chip:#232a35}}
+:root[data-theme="dark"]{--bg:#11141a;--card:#1a1f28;--fg:#e6e9ef;--mut:#99a1b3;--line:#2a313d;--chip:#232a35}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+h1{font-size:17px;margin:0}h2{font-size:15px;margin:0 0 10px}
+.wrap{max-width:1400px;margin:0 auto;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:12px}.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.kpi{flex:1 1 150px;min-width:140px}.kpi .v{font-size:26px;font-weight:650}.kpi .l{color:var(--mut);font-size:12px}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--chip);font-size:12px;color:var(--mut);white-space:nowrap}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+button{font:inherit;border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:8px;padding:6px 12px;cursor:pointer}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:600}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.switch{position:relative;width:46px;height:26px;border-radius:13px;background:var(--line);cursor:pointer;border:0;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.switch.on{background:var(--ok)}.switch.on::after{left:23px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;white-space:nowrap}.scroll{overflow-x:auto}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:70px}.bar>i{display:block;height:100%}
+.steps{display:flex;flex-wrap:wrap;gap:4px}.step{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--chip);color:var(--mut)}
+.step.done{background:rgba(31,157,85,.15);color:var(--ok)}.step.fail{background:rgba(214,69,69,.15);color:var(--bad)}.step.cur{outline:1px solid var(--acc);color:var(--acc)}
+.banner{padding:10px 14px;border-radius:8px;margin-bottom:14px;font-weight:600}.banner.bad{background:rgba(214,69,69,.12)}.banner.warn{background:rgba(201,138,0,.12)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs button.act{background:var(--acc);color:#fff;border-color:var(--acc)}
+.mut{color:var(--mut)}select{font:inherit;padding:5px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+@media (max-width:640px){.kpi .v{font-size:22px}header{padding:12px 16px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>AI 矿机智能运维</h1><div class="mut" id="sub">加载中…</div></div>
+  <div class="ctl">
+    <span>AI 自动运维</span><button class="switch" id="aiSw" aria-label="AI 自动运维开关"></button>
+    <select id="mode" aria-label="运行阶段"><option value="observe">只读观察</option><option value="canary">灰度(少量矿机)</option><option value="stage25">25% 矿机</option><option value="stage50">50% 矿机</option><option value="full">全部矿机</option></select>
+    <button id="modeBtn">切换阶段</button>
+    <button class="danger" id="estop">紧急停止自动运维</button>
+  </div>
+</header>
+<div class="wrap">
+  <div id="banners"></div>
+  <div class="row" id="kpis"></div>
+  <div class="card">
+    <div class="tabs" id="tabs"></div>
+    <div id="panel" class="scroll"></div>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const TABS=[["inc","故障处理进度"],["rigs","矿机健康评分"],["act","自动修复记录"],["gpu","故障显卡清单"],["hist","历史故障"],["kb","故障知识库"],["ev","事件日志"]];
+let tab=(()=>{try{return localStorage.getItem("mo_tab")||"inc"}catch(e){return "inc"}})(),ov=null;
+const fmtH=v=>{if(v==null)return"-";for(const[u,d]of[["T",1e12],["G",1e9],["M",1e6],["k",1e3]])if(Math.abs(v)>=d)return(v/d).toFixed(2)+u;return(+v).toFixed(2)};
+const t=s=>s?new Date(s*1000).toLocaleString("zh-CN",{hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"-";
+const n1=v=>v==null?"-":(Math.round(v*10)/10);
+const pct=v=>v==null?"-":(v*100).toFixed(0)+"%";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hcol=h=>h>=85?"var(--ok)":h>=60?"var(--warn)":"var(--bad)";
+const ST={open:"待处理",acting:"修复中/验证中",analyzing:"Codex 分析中",escalated:"已通知人工",suppressed:"已抑制(全场故障)",observed:"演练(未执行)",resolved:"已解决"};
+async function api(p,b){const o={headers:{}};if(b!==undefined){let tk="";try{tk=localStorage.getItem("mo_token")||""}catch(e){}
+ if(!tk){tk=prompt("请输入管理令牌 (admin_token)")||"";try{localStorage.setItem("mo_token",tk)}catch(e){}}
+ o.method="POST";o.headers["Content-Type"]="application/json";o.headers["X-Admin-Token"]=tk;o.body=JSON.stringify(b)}
+ const r=await fetch(p,o);if(r.status===401){try{localStorage.removeItem("mo_token")}catch(e){};alert("管理令牌错误");throw 0}return r.json()}
+function kpi(l,v,c){return `<div class="card kpi"><div class="l">${l}</div><div class="v ${c||""}">${v}</div></div>`}
+function renderTop(o){ov=o;$("#aiSw").classList.toggle("on",o.ai_enabled);$("#mode").value=o.mode;
+ $("#estop").textContent=o.estop?"解除紧急停止":"紧急停止自动运维";
+ $("#sub").textContent=`阶段 ${o.mode}${o.canary.length?" · 灰度矿机 "+o.canary.join(", "):""} · 最近巡查 ${t(o.last_patrol_ok)} · 鱼池 ${t(o.last_pool_ok)} · Codex ${o.codex.available?"可用":"不可用(规则引擎运行)"}`;
+ let b="";if(o.estop)b+=`<div class="banner bad">紧急停止已开启：巡查与告警继续，所有自动操作暂停。</div>`;
+ if(!o.ai_enabled)b+=`<div class="banner warn">AI 自动运维已关闭（仅巡查和告警${"，严重过热保护仍生效"}）。</div>`;
+ if(o.batch_fault)b+=`<div class="banner bad">检测到批量掉线（疑似断电/断网），已暂停重启类操作。</div>`;
+ if(o.pool_fault)b+=`<div class="banner bad">检测到矿池故障，已暂停相关重启。</div>`;
+ if(o.thermal_hold.length)b+=`<div class="banner bad">停机保护中：${o.thermal_hold.map(esc).join(", ")} <button onclick="relHold()">解除停机保护</button></div>`;
+ $("#banners").innerHTML=b;const s=o.success_7d;
+ $("#kpis").innerHTML=kpi("全场健康评分",o.fleet_health??"-",o.fleet_health>=85?"ok":o.fleet_health>=60?"warn":"bad")+kpi("在线矿机",`${o.rigs_online}/${o.rigs}`)+kpi("显卡总数",o.gpus)+
+  kpi("故障显卡",o.faulty_gpus,o.faulty_gpus?"bad":"ok")+kpi("自动修复成功率(7天)",pct(s.incident_rate),"")+kpi("操作验证通过率(7天)",pct(s.action_rate))+kpi("处理中故障",o.open_incidents)+kpi("待人工处理",o.escalated,o.escalated?"bad":"ok")}
+function steps(i){return `<div class="steps">${i.ladder.map((s,k)=>{const p=i.progress.filter(x=>x.action===s);const last=p[p.length-1];
+ let c=k<i.step?"done":"";if(last){c=last.verified===1||(s==="通知人工"&&last.result==="ok")?"done":last.verified===0||last.result==="fail"?"fail":last.result==="dryrun"?"":"cur"}if(k===i.step&&i.status!=="resolved"&&!last)c="cur";return `<span class="step ${c}">${esc(s)}</span>`}).join("→")}</div>`}
+const R={
+ inc:async()=>{const d=await api("/api/incidents?status=open");if(!d.length)return`<p class="mut">当前没有未解决的故障。</p>`;
+  return `<table><tr><th>#</th><th>矿机</th><th>GPU</th><th>类型</th><th>状态</th><th>处理进度</th><th>详情</th><th>开始</th></tr>${d.map(i=>`<tr><td>${i.id}</td><td>${esc(i.rig)}</td><td>${i.gpu>=0?i.gpu:"-"}</td>
+  <td><span class="${i.severity==="critical"?"bad":"warn"}">${esc(i.category_cn)}</span><br><span class="pill">${esc(i.class)}</span></td><td>${ST[i.status]||i.status}</td><td>${steps(i)}</td>
+  <td>${esc(i.summary)}${i.diagnosis?`<br><span class="mut">Codex：${esc(i.diagnosis)}</span>`:""}</td><td>${t(i.opened)}</td></tr>`).join("")}</table>`},
+ rigs:async()=>{const d=await api("/api/rigs");return `<table><tr><th>矿机</th><th>健康评分</th><th>状态</th><th>算力 / 基准</th><th>鱼池算力</th><th>显卡（算力·温度·风扇·功耗）</th><th>范围</th></tr>${d.map(r=>`<tr>
+  <td>${esc(r.name)}<br><span class="mut">${esc(r.miner||"")}</span></td><td><b style="color:${hcol(r.health)}">${r.health??"-"}</b><div class="bar"><i style="width:${r.health||0}%;background:${hcol(r.health)}"></i></div></td>
+  <td>${r.online?'<span class="ok">在线</span>':'<span class="bad">离线</span>'}${r.open?` · ${r.open} 个故障`:""}${r.ssh?' · SSH':""}</td><td>${fmtH(r.hash)} / ${fmtH(r.ref)}</td><td>${fmtH(r.pool_hash)}</td>
+  <td>${(r.gpus||[]).map(g=>`<span class="pill" title="${esc(g.model)}" style="${g.masked?"text-decoration:line-through":""}">${g.idx}:${esc(g.model)} ${fmtH(g.hash)} · ${n1(g.temp)}° · ${n1(g.fan)}% · ${n1(g.power)}W</span>`).join(" ")}</td>
+  <td>${r.managed===false?"未授权":r.in_scope?'<span class="ok">自动修复</span>':'<span class="mut">仅观察</span>'}</td></tr>`).join("")}</table>`},
+ act:async()=>{const d=await api("/api/actions?limit=300");if(!d.length)return`<p class="mut">暂无自动修复记录。</p>`;
+  return `<table><tr><th>时间</th><th>矿机</th><th>GPU</th><th>操作</th><th>执行</th><th>验证</th><th>修复前算力</th><th>修复后算力</th><th>变化</th><th>温度 前→后</th><th>功耗 前→后</th><th>说明</th></tr>${d.map(a=>`<tr>
+  <td>${t(a.ts)}</td><td>${esc(a.rig)}</td><td>${a.gpu>=0?a.gpu:"-"}</td><td>${esc(a.action_cn)}${a.validation?' <span class="pill">灰度验证</span>':""}</td>
+  <td>${{ok:'<span class="ok">已执行</span>',fail:'<span class="bad">失败</span>',dryrun:'<span class="mut">演练</span>',blocked:'<span class="warn">已拦截</span>'}[a.result]||a.result}</td>
+  <td>${a.verified===1?'<span class="ok">通过</span>':a.verified===0?'<span class="bad">未通过</span>':a.result==="ok"&&a.verifiable?"等待验证":"-"}</td>
+  <td>${fmtH(a.hash_before)}</td><td>${fmtH(a.hash_after)}</td><td class="${a.delta>0.02?"ok":a.delta<-0.02?"bad":""}">${a.delta==null?"-":(a.delta>0?"+":"")+(a.delta*100).toFixed(1)+"%"}</td>
+  <td>${n1(a.temp_before)}→${n1(a.temp_after)}</td><td>${n1(a.power_before)}→${n1(a.power_after)}</td><td class="mut">${esc(a.verify_detail||a.message)}</td></tr>`).join("")}</table>`},
+ gpu:async()=>{const d=await api("/api/faulty-gpus");if(!d.length)return`<p class="mut">没有故障显卡。</p>`;
+  return `<table><tr><th>矿机</th><th>GPU</th><th>型号</th><th>总线</th><th>故障</th><th>状态</th><th>开始</th><th>说明</th><th></th></tr>${d.map(g=>`<tr><td>${esc(g.rig)}</td><td>${g.gpu}</td><td>${esc(g.model)}</td><td>${g.bus??"-"}</td>
+  <td class="bad">${esc(g.fault)}</td><td>${g.masked?"已屏蔽":ST[g.status]||g.status}</td><td>${t(g.since)}</td><td>${esc(g.summary)}</td>
+  <td>${g.masked?`<button onclick='unmask(${JSON.stringify(g.rig_key)},${g.gpu})'>解除屏蔽</button>`:""}</td></tr>`).join("")}</table>`},
+ hist:async()=>{const d=await api("/api/incidents?status=all");return `<table><tr><th>#</th><th>矿机</th><th>GPU</th><th>类型</th><th>状态</th><th>结果</th><th>处理过程</th><th>开始</th><th>结束</th></tr>${d.map(i=>`<tr><td>${i.id}</td><td>${esc(i.rig)}</td><td>${i.gpu>=0?i.gpu:"-"}</td><td>${esc(i.category_cn)}</td><td>${ST[i.status]||i.status}</td><td>${esc(i.resolution||"")}</td><td>${steps(i)}</td><td>${t(i.opened)}</td><td>${t(i.closed)}</td></tr>`).join("")}</table>`},
+ kb:async()=>{const d=await api("/api/kb");if(!d.length)return`<p class="mut">知识库为空（每次修复验证后自动积累）。</p>`;
+  return `<table><tr><th>故障特征</th><th>处理方法</th><th>次数</th><th>成功</th><th>成功率</th><th>最近使用</th></tr>${d.map(k=>`<tr><td>${esc(k.category_cn)} · ${esc(k.signature.split("|")[1]||"")}</td><td>${esc(k.action_cn)}</td><td>${k.attempts}</td><td>${k.successes}</td><td>${pct(k.rate)}</td><td>${t(k.last_used)}</td></tr>`).join("")}</table>`},
+ ev:async()=>{const d=await api("/api/events");return `<table><tr><th>时间</th><th>级别</th><th>事件</th></tr>${d.map(e=>`<tr><td>${t(e.ts)}</td><td class="${e.level==="critical"?"bad":e.level==="warn"?"warn":""}">${e.level}</td><td>${esc(e.message)}</td></tr>`).join("")}</table>`},
+};
+function tabs(){$("#tabs").innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?"act":""}" onclick="go('${k}')">${l}</button>`).join("")}
+async function go(k){tab=k;try{localStorage.setItem("mo_tab",k)}catch(e){};tabs();await refresh()}
+async function refresh(){try{renderTop(await api("/api/overview"));$("#panel").innerHTML=await R[tab]()}catch(e){if(e)$("#sub").textContent="连接失败："+e}}
+async function unmask(k,g){if(confirm("确认显卡已修复/更换，解除屏蔽？")){await api("/api/unmask",{rig_key:k,gpu:g});refresh()}}
+async function relHold(){const r=prompt("输入要解除停机保护的矿机 key：\n"+ov.thermal_hold.join("\n"),ov.thermal_hold[0]);if(r){await api("/api/thermal-release",{rig_key:r});refresh()}}
+$("#aiSw").onclick=async()=>{if(confirm(ov.ai_enabled?"关闭 AI 自动运维？（巡查和告警继续）":"开启 AI 自动运维？")){renderTop(await api("/api/ai",{enabled:!ov.ai_enabled}))}};
+$("#estop").onclick=async()=>{if(confirm(ov.estop?"解除紧急停止？":"立即停止所有自动运维操作？")){renderTop(await api("/api/estop",{on:!ov.estop}))}};
+$("#modeBtn").onclick=async()=>{const m=$("#mode").value;if(confirm("切换运行阶段到 "+m+"？")){renderTop(await api("/api/mode",{mode:m}))}};
+tabs();refresh();setInterval(refresh,15000);
+</script>
+</body>
+</html>

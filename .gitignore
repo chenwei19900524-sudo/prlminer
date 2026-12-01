@@ -2,3 +2,4 @@ __pycache__/
 native/build/
 dist/
 *.so
+*.db

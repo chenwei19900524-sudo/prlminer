@@ -1,0 +1,7 @@
+[Unit]
+Description=minerops health check (restarts the service if its patrol loop is stuck)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/minerops/bin/minerops -c /etc/minerops/minerops.conf healthcheck
+SuccessExitStatus=1

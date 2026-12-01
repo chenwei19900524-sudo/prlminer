@@ -1,0 +1,25 @@
+[Unit]
+Description=minerops - 24/7 AI operations for HiveOS mining farms
+Documentation=file:///opt/minerops/README.md
+After=network-online.target tailscaled.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=@RUN_USER@
+ExecStart=/opt/minerops/bin/minerops -c /etc/minerops/minerops.conf run
+Restart=always
+RestartSec=10
+WatchdogSec=180
+TimeoutStopSec=30
+Environment=PYTHONUNBUFFERED=1
+ProtectSystem=full
+ReadWritePaths=/var/lib/minerops /var/log/minerops
+PrivateTmp=true
+NoNewPrivileges=true
+Nice=-2
+
+[Install]
+WantedBy=multi-user.target

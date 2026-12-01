@@ -24,13 +24,22 @@ for tok in ${CUSTOM_USER_CONFIG:-}; do
   esac
 done
 
+# GPUs masked by minerops (AI ops) as persistently faulty: comma separated nvidia-smi indices.
+devices=all
+if [[ -s /hive-config/minerops-exclude-gpus ]] && command -v nvidia-smi >/dev/null; then
+  excl=",$(tr -d ' \n' < /hive-config/minerops-exclude-gpus),"
+  keep=()
+  for d in $(nvidia-smi --query-gpu=index --format=csv,noheader); do [[ $excl == *",$d,"* ]] || keep+=("$d"); done
+  (( ${#keep[@]} )) && devices=$(IFS=,; echo "${keep[*]}") && echo "prlminer: minerops excluded GPUs ${excl//,/ }"
+fi
+
 cat > "$CUSTOM_CONFIG_FILENAME" <<EOF
 WALLET="$wallet"
 WORKER="$worker"
 POOL="$url"
 PASSWORD="$pass"
 GATEWAY=""
-DEVICES="all"
+DEVICES="$devices"
 EXTRA_ARGS="--stats-file /run/prlminer-stats.json$extra"
 POWER_LIMIT="$power"
 CORE_LOCK="$lock"

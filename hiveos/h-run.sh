@@ -12,4 +12,5 @@ if [[ ! -x /opt/prlminer/venv/bin/python || ! -f /opt/prlminer/app/prlminer/libp
 fi
 
 export PRLMINER_CONF="$CUSTOM_CONFIG_FILENAME"
+export CUDA_DEVICE_ORDER=PCI_BUS_ID   # CUDA index == nvidia-smi index (h-stats and minerops rely on it)
 /opt/prlminer/app/run.sh 2>&1 | tee -a "${CUSTOM_LOG_BASENAME}.log"

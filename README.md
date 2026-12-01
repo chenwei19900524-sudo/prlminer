@@ -21,11 +21,15 @@ pearlhash（Pearl 的 PoUW）的工作流程是：
 
 ## 安装链接
 
-- HiveOS Installation URL：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.2.tar.gz`
+- HiveOS Installation URL：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.3.tar.gz`
 - Ubuntu 一键安装：
   ```bash
   git clone https://github.com/chenwei19900524-sudo/prlminer.git && cd prlminer && sudo ./install.sh
   ```
+
+## AI 自动运维（minerops）
+
+`minerops/` 目录下是一套 24 小时无人值守的智能运维服务，负责 HiveOS / F2Pool 矿场的巡查、诊断、自动修复和告警，并提供面板和紧急停止。见 [minerops/README.md](minerops/README.md)。从 0.1.3 起，prlminer 会读取 minerops 写入的故障显卡屏蔽列表，自动跳过这些卡。
 
 ## 安装（Ubuntu 20.04/22.04/24.04）
 
@@ -57,14 +61,14 @@ journalctl -u prlminer -f              # 看日志
 
 ## HiveOS
 
-1. 安装包在仓库的 release/ 目录：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.2.tar.gz`。（自己改了代码的话，可以用 `hiveos/make-package.sh` 重新打包。）
+1. 安装包在仓库的 release/ 目录：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.3.tar.gz`。（自己改了代码的话，可以用 `hiveos/make-package.sh` 重新打包。）
 2. **建议先手动安装一次**，避免首次启动安装时间太长（10–20 分钟），被 Hive 的看门狗中途重启：
    ```bash
-   cd /hive/miners/custom && wget https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.2.tar.gz && tar xzf prlminer-0.1.2.tar.gz && bash prlminer/pkg/install.sh
+   cd /hive/miners/custom && wget https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.3.tar.gz && tar xzf prlminer-0.1.3.tar.gz && bash prlminer/pkg/install.sh
    ```
 3. 在 Flight Sheet 里按下面填写，然后应用：
    - Coin 选 PRL，Miner 选 **Custom**
-   - Installation URL：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.2.tar.gz`
+   - Installation URL：`https://raw.githubusercontent.com/chenwei19900524-sudo/prlminer/main/release/prlminer-0.1.3.tar.gz`
    - Hash algorithm：`pearlhash`
    - Wallet and worker template：`%WAL%.%WORKER_NAME%`（鱼池的话，Hive 里这个钱包填**鱼池账户名**）
    - Pool URL：`stratum+ssl://sawey123.casacam.net:15501`
